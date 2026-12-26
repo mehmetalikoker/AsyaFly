@@ -5,6 +5,9 @@
     <string name="change_photo">Değiştir</string>
     <string name="photo_normal">1. Fotoğraf</string>
     <string name="photo_score">Basket fotoğrafı</string>
+    <string name="weather_sunny">Güneşli</string>
+    <string name="weather_night">Gece</string>
+    <string name="weather_storm">Fırtına</string>
     <string name="best">En iyi: %1$d</string>
     <string name="perfect">Harika!</string>
     <string name="crop_title">Yüzü daireye yerleştir</string>

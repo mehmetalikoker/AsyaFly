@@ -75,14 +75,18 @@ class Effects {
 private val rimColor = Color(0xFFFF5A36)
 private val waitingColor = Color(0xFF9FB4C2)
 
-fun DrawScope.drawGame(engine: GameEngine, effects: Effects, face: ImageBitmap?, playing: Boolean) {
+fun DrawScope.drawGame(
+    engine: GameEngine, effects: Effects, face: ImageBitmap?, weather: Weather, playing: Boolean
+) {
     val unit = size.height / Tuning.WORLD_HEIGHT
     val width = size.width / unit
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF7FD3F7), Color(0xFFE6F8FF))))
+    drawRect(Brush.verticalGradient(listOf(weather.skyTop, weather.skyBottom)))
     scale(unit, unit, pivot = Offset.Zero) {
         val camera = engine.x - width * 0.3f
-        drawClouds(camera, width)
-        drawGround(camera, width)
+        drawSkyDetails(weather, effects.time, width)
+        drawTornado(weather, effects.time, width)
+        drawClouds(camera, width, weather.cloud)
+        drawGround(camera, width, weather)
         val ballY = if (playing) engine.y else engine.y + sin(effects.time * 3f) * 14f
         translate(left = -camera) {
             val visible = if (playing) engine.hoops.filter {
@@ -101,31 +105,31 @@ fun DrawScope.drawGame(engine: GameEngine, effects: Effects, face: ImageBitmap?,
                 }
             }
         }
+        drawRain(weather, effects.time, width)
     }
 }
 
-private fun DrawScope.drawClouds(camera: Float, width: Float) {
+private fun DrawScope.drawClouds(camera: Float, width: Float, color: Color) {
     val spacing = 310f
     val scroll = camera * 0.25f
     for (i in floor((scroll - 200f) / spacing).toInt()..ceil((scroll + width + 200f) / spacing).toInt()) {
         val x = i * spacing - scroll
         val y = 110f + Math.floorMod(i * 137, 420)
-        val white = Color.White.copy(alpha = 0.75f)
-        drawCircle(white, 30f, Offset(x - 38f, y))
-        drawCircle(white, 42f, Offset(x, y - 14f))
-        drawCircle(white, 28f, Offset(x + 42f, y + 2f))
-        drawRoundRect(white, Offset(x - 66f, y), Size(136f, 30f), CornerRadius(15f))
+        drawCircle(color, 30f, Offset(x - 38f, y))
+        drawCircle(color, 42f, Offset(x, y - 14f))
+        drawCircle(color, 28f, Offset(x + 42f, y + 2f))
+        drawRoundRect(color, Offset(x - 66f, y), Size(136f, 30f), CornerRadius(15f))
     }
 }
 
-private fun DrawScope.drawGround(camera: Float, width: Float) {
+private fun DrawScope.drawGround(camera: Float, width: Float, weather: Weather) {
     val top = Tuning.FLOOR_Y
-    drawRect(Color(0xFF6CCB5F), Offset(0f, top), Size(width, Tuning.WORLD_HEIGHT - top))
+    drawRect(weather.grass, Offset(0f, top), Size(width, Tuning.WORLD_HEIGHT - top))
     val stripe = 60f
     for (i in floor(camera / stripe).toInt()..ceil((camera + width) / stripe).toInt()) {
-        if (i % 2 == 0) drawRect(Color(0xFF7ED971), Offset(i * stripe - camera, top), Size(stripe, 26f))
+        if (i % 2 == 0) drawRect(weather.grassLight, Offset(i * stripe - camera, top), Size(stripe, 26f))
     }
-    drawRect(Color(0xFF4FA848), Offset(0f, top + 26f), Size(width, 6f))
+    drawRect(weather.grassDark, Offset(0f, top + 26f), Size(width, 6f))
 }
 
 private fun DrawScope.drawHoop(hoop: Hoop, isNext: Boolean, front: Boolean) {

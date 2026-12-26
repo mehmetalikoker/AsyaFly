@@ -5,12 +5,15 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,8 +24,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -115,6 +121,9 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onPickPhoto: (FaceSlot
     var score by remember { mutableIntStateOf(0) }
     var best by remember { mutableIntStateOf(prefs.getInt("best", 0)) }
     var praise by remember { mutableStateOf<GameEvent.Scored?>(null) }
+    var weather by remember {
+        mutableStateOf(Weather.entries.find { it.name == prefs.getString("weather", null) } ?: Weather.SUNNY)
+    }
     var frame by remember { mutableLongStateOf(0L) }
 
     DisposableEffect(Unit) {
@@ -123,6 +132,13 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onPickPhoto: (FaceSlot
             view.keepScreenOn = false
             sounds.release()
         }
+    }
+
+    // Durum çubuğu simgeleri gökyüzünün üzerinde okunabilsin.
+    val activity = LocalActivity.current as? ComponentActivity
+    DisposableEffect(weather) {
+        activity?.setStatusBarIcons(dark = weather.lightSky)
+        onDispose { activity?.setStatusBarIcons(dark = false) }
     }
 
     BackHandler(enabled = playing) {
@@ -184,7 +200,7 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onPickPhoto: (FaceSlot
         ) {
             frame // her karede yeniden çiz
             val shown = if (effects.showScoreFace) scoreFaceImage ?: faceImage else faceImage
-            drawGame(engine, effects, shown, playing)
+            drawGame(engine, effects, shown, weather, playing)
         }
 
         Column(
@@ -195,17 +211,17 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onPickPhoto: (FaceSlot
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (playing) {
-                Text("$score", color = ink, fontSize = 72.sp, fontWeight = FontWeight.Black)
+                Text("$score", color = weather.text, fontSize = 72.sp, fontWeight = FontWeight.Black)
                 praise?.let {
                     val word = if (it.combo > 0) stringResource(R.string.perfect) + " " else ""
-                    Text("$word+${it.points}", color = pink, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                    Text("$word+${it.points}", color = weather.accent, fontSize = 30.sp, fontWeight = FontWeight.Black)
                 }
             } else {
-                Text(stringResource(R.string.app_name), color = pink, fontSize = 60.sp, fontWeight = FontWeight.Black)
+                Text(stringResource(R.string.app_name), color = weather.accent, fontSize = 60.sp, fontWeight = FontWeight.Black)
                 if (best > 0) {
                     Text(
                         stringResource(R.string.best, best),
-                        color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold
+                        color = weather.text, fontSize = 22.sp, fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -221,14 +237,54 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onPickPhoto: (FaceSlot
             ) {
                 Text(
                     stringResource(R.string.tap_to_start),
-                    color = ink, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    color = weather.text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 20.dp)
                 )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 14.dp)
+                ) {
+                    Weather.entries.forEach { option ->
+                        WeatherButton(option, selected = option == weather) {
+                            weather = option
+                            prefs.edit().putString("weather", option.name).apply()
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     PhotoButton(R.string.photo_normal, face != null) { onPickPhoto(FaceSlot.NORMAL) }
                     PhotoButton(R.string.photo_score, scoreFace != null) { onPickPhoto(FaceSlot.SCORE) }
                 }
             }
+        }
+    }
+}
+
+private fun ComponentActivity.setStatusBarIcons(dark: Boolean) {
+    val clear = android.graphics.Color.TRANSPARENT
+    enableEdgeToEdge(
+        statusBarStyle = if (dark) SystemBarStyle.light(clear, clear) else SystemBarStyle.dark(clear)
+    )
+}
+
+@Composable
+private fun WeatherButton(option: Weather, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White.copy(alpha = if (selected) 1f else 0.6f),
+        contentColor = ink,
+        border = if (selected) BorderStroke(4.dp, pink) else null
+    ) {
+        Column(
+            Modifier
+                .width(104.dp)
+                .padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(option.icon, fontSize = 28.sp)
+            Text(stringResource(option.label), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
