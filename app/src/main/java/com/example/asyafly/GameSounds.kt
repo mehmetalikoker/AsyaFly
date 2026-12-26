@@ -3,6 +3,7 @@ package com.example.asyafly
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.util.Log
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -27,16 +28,16 @@ class GameSounds {
     fun floor() = play(floor)
     fun score(clean: Boolean) = play(if (clean) perfect else score)
 
-    fun release() = listOf(flap, rim, floor, score, perfect).forEach { it.release() }
+    fun release() = listOf(flap, rim, floor, score, perfect).forEach { it?.release() }
 
-    private fun play(track: AudioTrack) {
-        if (track.state != AudioTrack.STATE_INITIALIZED) return
+    private fun play(track: AudioTrack?) {
+        if (track == null || track.state != AudioTrack.STATE_INITIALIZED) return
         track.stop()
         track.reloadStaticData()
         track.play()
     }
 
-    private fun tone(seconds: Float, volume: Float, frequency: (Float) -> Float): AudioTrack {
+    private fun tone(seconds: Float, volume: Float, frequency: (Float) -> Float): AudioTrack? {
         val count = (RATE * seconds).toInt()
         var phase = 0.0
         val samples = ShortArray(count) { i ->
@@ -46,7 +47,17 @@ class GameSounds {
             val release = minOf(1f, (count - i) / 200f)
             (sin(phase) * exp(-3f * t / seconds) * attack * release * volume * Short.MAX_VALUE).toInt().toShort()
         }
-        return AudioTrack.Builder()
+        return try {
+            createTrack(samples)
+        } catch (e: UnsupportedOperationException) {
+            // Ses sistemi hazır değilse oyun çökmesin, bu efekt sessiz kalsın.
+            Log.w("GameSounds", "Ses oluşturulamadı", e)
+            null
+        }
+    }
+
+    private fun createTrack(samples: ShortArray): AudioTrack =
+        AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
@@ -61,10 +72,9 @@ class GameSounds {
                     .build()
             )
             .setTransferMode(AudioTrack.MODE_STATIC)
-            .setBufferSizeInBytes(count * 2)
+            .setBufferSizeInBytes(samples.size * 2)
             .build()
-            .also { it.write(samples, 0, count) }
-    }
+            .also { it.write(samples, 0, samples.size) }
 
     private companion object {
         const val RATE = 22050

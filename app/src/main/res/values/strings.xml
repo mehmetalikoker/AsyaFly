@@ -1,14 +1,20 @@
 <resources>
     <string name="app_name">Asya Fly</string>
     <string name="tap_to_start">Başlamak için dokun</string>
-    <string name="pick_photo">Seç</string>
+    <string name="pick_photo">Fotoğraf seç</string>
     <string name="change_photo">Değiştir</string>
     <string name="photo_normal">1. Fotoğraf</string>
-    <string name="photo_score">Basket fotoğrafı</string>
+    <string name="photo_score">2. Fotoğraf</string>
     <string name="weather_sunny">Güneşli</string>
     <string name="weather_night">Gece</string>
     <string name="weather_storm">Fırtına</string>
-    <string name="best">En iyi: %1$d</string>
+    <string name="weather_snow">Karlı</string>
+    <string name="photo_normal_hint">Oyunda normalde görünür</string>
+    <string name="photo_score_hint">Basket olunca görünür</string>
+    <string name="options">Seçenekler</string>
+    <string name="records">Rekorlar</string>
+    <string name="best_score">En yüksek rekor</string>
+    <string name="back">Geri</string>
     <string name="perfect">Harika!</string>
     <string name="crop_title">Yüzü daireye yerleştir</string>
     <string name="crop_hint">Tek parmakla kaydır, iki parmakla büyüt veya döndür</string>

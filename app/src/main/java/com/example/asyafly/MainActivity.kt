@@ -70,12 +70,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun gamePrefs(context: Context) = context.getSharedPreferences("game", Context.MODE_PRIVATE)
+
 @Composable
 private fun AsyaFlyApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var face by remember { mutableStateOf(FaceStore.load(context, FaceSlot.NORMAL)) }
     var scoreFace by remember { mutableStateOf(FaceStore.load(context, FaceSlot.SCORE)) }
+    var screen by rememberSaveable { mutableStateOf(Screen.GAME) }
     var slot by rememberSaveable { mutableStateOf(FaceSlot.NORMAL) }
     var picked by remember { mutableStateOf<Bitmap?>(null) }
     val photoError = stringResource(R.string.photo_error)
@@ -100,18 +103,26 @@ private fun AsyaFlyApp() {
             }
         )
     } else {
-        GameScreen(face, scoreFace) { chosen ->
-            slot = chosen
-            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        when (screen) {
+            Screen.GAME -> GameScreen(face, scoreFace) { screen = it }
+            Screen.OPTIONS -> OptionsScreen(
+                face, scoreFace,
+                onPickPhoto = { chosen ->
+                    slot = chosen
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onBack = { screen = Screen.GAME }
+            )
+            Screen.RECORDS -> RecordsScreen(gamePrefs(context).getInt("best", 0), face) { screen = Screen.GAME }
         }
     }
 }
 
 @Composable
-private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onPickPhoto: (FaceSlot) -> Unit) {
+private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onOpen: (Screen) -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
-    val prefs = remember { context.getSharedPreferences("game", Context.MODE_PRIVATE) }
+    val prefs = remember { gamePrefs(context) }
     val faceImage = remember(face) { face?.asImageBitmap() }
     val scoreFaceImage = remember(scoreFace) { scoreFace?.asImageBitmap() }
     val sounds = remember { GameSounds() }
@@ -218,12 +229,6 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onPickPhoto: (FaceSlot
                 }
             } else {
                 Text(stringResource(R.string.app_name), color = weather.accent, fontSize = 60.sp, fontWeight = FontWeight.Black)
-                if (best > 0) {
-                    Text(
-                        stringResource(R.string.best, best),
-                        color = weather.text, fontSize = 22.sp, fontWeight = FontWeight.Bold
-                    )
-                }
             }
         }
 
@@ -252,8 +257,8 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onPickPhoto: (FaceSlot
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PhotoButton(R.string.photo_normal, face != null) { onPickPhoto(FaceSlot.NORMAL) }
-                    PhotoButton(R.string.photo_score, scoreFace != null) { onPickPhoto(FaceSlot.SCORE) }
+                    MenuButton(R.string.options) { onOpen(Screen.OPTIONS) }
+                    MenuButton(R.string.records) { onOpen(Screen.RECORDS) }
                 }
             }
         }
@@ -279,7 +284,7 @@ private fun WeatherButton(option: Weather, selected: Boolean, onClick: () -> Uni
     ) {
         Column(
             Modifier
-                .width(104.dp)
+                .width(78.dp)
                 .padding(vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -290,17 +295,15 @@ private fun WeatherButton(option: Weather, selected: Boolean, onClick: () -> Uni
 }
 
 @Composable
-private fun PhotoButton(label: Int, chosen: Boolean, onClick: () -> Unit) {
+private fun MenuButton(label: Int, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = pink, contentColor = Color.White)
+        colors = ButtonDefaults.buttonColors(containerColor = pink, contentColor = Color.White),
+        modifier = Modifier.width(160.dp)
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(if (chosen) R.string.change_photo else R.string.pick_photo), fontSize = 14.sp)
-        }
+        Text(
+            stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, modifier = Modifier.padding(vertical = 8.dp)
+        )
     }
 }
-
-private val ink = Color(0xFF22303C)
-private val pink = Color(0xFFD92B69)

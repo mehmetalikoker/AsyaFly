@@ -86,6 +86,7 @@ fun DrawScope.drawGame(
         drawSkyDetails(weather, effects.time, width)
         drawTornado(weather, effects.time, width)
         drawClouds(camera, width, weather.cloud)
+        drawSnowmen(weather, camera, width)
         drawGround(camera, width, weather)
         val ballY = if (playing) engine.y else engine.y + sin(effects.time * 3f) * 14f
         translate(left = -camera) {
@@ -106,6 +107,7 @@ fun DrawScope.drawGame(
             }
         }
         drawRain(weather, effects.time, width)
+        drawSnow(weather, effects.time, width)
     }
 }
 
@@ -215,7 +217,7 @@ private fun DrawScope.drawWing(side: Float, angle: Float) {
 }
 
 /** Fotoğraf seçilene kadar gösterilen gülen yüz. */
-private fun DrawScope.drawPlaceholderFace(r: Float) {
+internal fun DrawScope.drawPlaceholderFace(r: Float) {
     drawCircle(Color(0xFFFFD28A), r, Offset.Zero)
     val dark = Color(0xFF4A3426)
     drawCircle(dark, 5f, Offset(-13f, -6f))
