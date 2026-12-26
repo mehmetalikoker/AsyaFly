@@ -49,18 +49,21 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 
-/** Kırpılmış yüz fotoğrafını yalnızca bu cihazda, bulut yedeğinin dışında saklar. */
+/** Oyundaki iki fotoğraf: normal yüz ve basket olunca kısa süre görünen yüz. */
+enum class FaceSlot(val fileName: String) { NORMAL("face.png"), SCORE("face_score.png") }
+
+/** Kırpılmış yüz fotoğraflarını yalnızca bu cihazda, bulut yedeğinin dışında saklar. */
 object FaceStore {
     private const val SIZE = 512
     private const val MAX_SOURCE = 2048
 
-    private fun file(context: Context) = File(context.noBackupFilesDir, "face.png")
+    private fun file(context: Context, slot: FaceSlot) = File(context.noBackupFilesDir, slot.fileName)
 
-    fun load(context: Context): Bitmap? =
-        file(context).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+    fun load(context: Context, slot: FaceSlot): Bitmap? =
+        file(context, slot).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
 
-    fun save(context: Context, face: Bitmap) {
-        file(context).outputStream().use { face.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    fun save(context: Context, slot: FaceSlot, face: Bitmap) {
+        file(context, slot).outputStream().use { face.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     fun decode(context: Context, uri: Uri): Bitmap {

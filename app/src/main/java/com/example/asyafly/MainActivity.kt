@@ -14,8 +14,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -31,6 +33,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -65,7 +68,9 @@ class MainActivity : ComponentActivity() {
 private fun AsyaFlyApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var face by remember { mutableStateOf(FaceStore.load(context)) }
+    var face by remember { mutableStateOf(FaceStore.load(context, FaceSlot.NORMAL)) }
+    var scoreFace by remember { mutableStateOf(FaceStore.load(context, FaceSlot.SCORE)) }
+    var slot by rememberSaveable { mutableStateOf(FaceSlot.NORMAL) }
     var picked by remember { mutableStateOf<Bitmap?>(null) }
     val photoError = stringResource(R.string.photo_error)
 
@@ -82,24 +87,27 @@ private fun AsyaFlyApp() {
             source = source,
             onCancel = { picked = null },
             onDone = { cropped ->
-                face = cropped
+                val target = slot
+                if (target == FaceSlot.NORMAL) face = cropped else scoreFace = cropped
                 picked = null
-                scope.launch(Dispatchers.IO) { FaceStore.save(context, cropped) }
+                scope.launch(Dispatchers.IO) { FaceStore.save(context, target, cropped) }
             }
         )
     } else {
-        GameScreen(face) {
+        GameScreen(face, scoreFace) { chosen ->
+            slot = chosen
             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
     }
 }
 
 @Composable
-private fun GameScreen(face: Bitmap?, onPickPhoto: () -> Unit) {
+private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onPickPhoto: (FaceSlot) -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     val prefs = remember { context.getSharedPreferences("game", Context.MODE_PRIVATE) }
     val faceImage = remember(face) { face?.asImageBitmap() }
+    val scoreFaceImage = remember(scoreFace) { scoreFace?.asImageBitmap() }
     val sounds = remember { GameSounds() }
     val effects = remember { Effects() }
     var engine by remember { mutableStateOf(GameEngine()) }
@@ -122,6 +130,7 @@ private fun GameScreen(face: Bitmap?, onPickPhoto: () -> Unit) {
         engine = GameEngine()
         score = 0
         praise = null
+        effects.reset()
     }
 
     LaunchedEffect(Unit) {
@@ -137,6 +146,7 @@ private fun GameScreen(face: Bitmap?, onPickPhoto: () -> Unit) {
                     while (engine.events.isNotEmpty()) {
                         when (val event = engine.events.removeFirst()) {
                             is GameEvent.Scored -> {
+                                effects.onScore()
                                 sounds.score(event.combo > 0)
                                 effects.burst(event.x, event.y, 10 + 6 * event.combo.coerceAtMost(5))
                                 score = engine.score
@@ -173,7 +183,8 @@ private fun GameScreen(face: Bitmap?, onPickPhoto: () -> Unit) {
                 }
         ) {
             frame // her karede yeniden çiz
-            drawGame(engine, effects, faceImage, playing)
+            val shown = if (effects.showScoreFace) scoreFaceImage ?: faceImage else faceImage
+            drawGame(engine, effects, shown, playing)
         }
 
         Column(
@@ -213,16 +224,24 @@ private fun GameScreen(face: Bitmap?, onPickPhoto: () -> Unit) {
                     color = ink, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 20.dp)
                 )
-                Button(
-                    onClick = onPickPhoto,
-                    colors = ButtonDefaults.buttonColors(containerColor = pink, contentColor = Color.White)
-                ) {
-                    Text(
-                        stringResource(if (face == null) R.string.pick_photo else R.string.change_photo),
-                        fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(6.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PhotoButton(R.string.photo_normal, face != null) { onPickPhoto(FaceSlot.NORMAL) }
+                    PhotoButton(R.string.photo_score, scoreFace != null) { onPickPhoto(FaceSlot.SCORE) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PhotoButton(label: Int, chosen: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = pink, contentColor = Color.White)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(if (chosen) R.string.change_photo else R.string.pick_photo), fontSize = 14.sp)
         }
     }
 }

@@ -34,6 +34,19 @@ class Effects {
     val confetti = ArrayList<Confetti>()
     var time = 0f
     var sinceFlap = 10f
+    private var sinceScore = SCORE_FACE_SECONDS
+
+    /** Basketten sonra ikinci fotoğrafın gösterildiği süre. */
+    val showScoreFace get() = sinceScore < SCORE_FACE_SECONDS
+
+    fun onScore() {
+        sinceScore = 0f
+    }
+
+    fun reset() {
+        sinceScore = SCORE_FACE_SECONDS
+        confetti.clear()
+    }
 
     fun burst(x: Float, y: Float, count: Int) = repeat(count) {
         confetti += Confetti(
@@ -44,6 +57,7 @@ class Effects {
     fun update(dt: Float) {
         time += dt
         sinceFlap += dt
+        sinceScore += dt
         for (c in confetti) {
             c.vy += 1100f * dt
             c.x += c.vx * dt
@@ -51,6 +65,10 @@ class Effects {
             c.life -= dt * 1.1f
         }
         confetti.removeAll { it.life <= 0f }
+    }
+
+    private companion object {
+        const val SCORE_FACE_SECONDS = 1f
     }
 }
 
