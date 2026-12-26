@@ -11,6 +11,9 @@ import kotlin.random.Random
 
 /** Ayarlanabilir oyun değerleri. Dünya yüksekliği 1000 birimdir, y aşağı doğru artar. */
 object Tuning {
+    /** Bir oyunun süresi ve bitişi haber veren son saniyeler. */
+    const val GAME_SECONDS = 300
+    const val COUNTDOWN_SECONDS = 5
     const val WORLD_HEIGHT = 1000f
     const val FLOOR_Y = 900f
     const val BALL_RADIUS = 40f
@@ -45,8 +48,13 @@ class Hoop(val index: Int, val x: Float, val y: Float, val angle: Float) {
 
 sealed interface GameEvent {
     data class Scored(val points: Int, val combo: Int, val x: Float, val y: Float) : GameEvent
+    data object Missed : GameEvent
     data object RimHit : GameEvent
     data object FloorBounce : GameEvent
+
+    /** Son saniyelerde her saniye başı bir kez gelir. */
+    data class Countdown(val secondsLeft: Int) : GameEvent
+    data object TimeUp : GameEvent
 }
 
 class GameEngine(private val random: Random = Random.Default) {
@@ -59,6 +67,8 @@ class GameEngine(private val random: Random = Random.Default) {
     val hoops = ArrayDeque<Hoop>()
     val events = ArrayDeque<GameEvent>()
 
+    // Adım sayılır; saniyeyi toplayarak gitmek 5 dakikada kayma biriktirir.
+    private var stepsLeft = Tuning.GAME_SECONDS * STEPS_PER_SECOND
     private var accumulator = 0f
     private var nextIndex = 0
 
@@ -68,15 +78,30 @@ class GameEngine(private val random: Random = Random.Default) {
 
     val nextHoop: Hoop? get() = hoops.firstOrNull { it.state == HoopState.ACTIVE }
 
+    /** Yukarı yuvarlanmış kalan süre: 0 yalnızca oyun bitince görünür. */
+    val secondsLeft: Int get() = (stepsLeft + STEPS_PER_SECOND - 1) / STEPS_PER_SECOND
+    val finished: Boolean get() = stepsLeft == 0
+
     fun flap() {
+        if (finished) return
         vy = Tuning.FLAP_VELOCITY
     }
 
     fun update(dt: Float) {
         accumulator += min(dt, 0.05f)
-        while (accumulator >= STEP) {
+        while (accumulator >= STEP && !finished) {
             step()
+            tickClock()
             accumulator -= STEP
+        }
+    }
+
+    private fun tickClock() {
+        stepsLeft--
+        if (stepsLeft == 0) {
+            events += GameEvent.TimeUp
+        } else if (stepsLeft % STEPS_PER_SECOND == 0 && secondsLeft <= Tuning.COUNTDOWN_SECONDS) {
+            events += GameEvent.Countdown(secondsLeft)
         }
     }
 
@@ -123,10 +148,11 @@ class GameEngine(private val random: Random = Random.Default) {
             val points = 1 + combo
             score += points
             events += GameEvent.Scored(points, combo, hoop.x, hoop.y)
-        } else if (x > hoop.x + Tuning.HOOP_HALF_WIDTH + Tuning.BALL_RADIUS * 2) {
+        } else if (x > hoop.x + Tuning.HOOP_HALF_WIDTH + Tuning.BALL_RADIUS + Tuning.RIM_RADIUS * 2) {
             // Kaçırılan pota oyunu bitirmez, sadece seriyi sıfırlar.
             hoop.state = HoopState.MISSED
             combo = 0
+            events += GameEvent.Missed
         }
     }
 
@@ -164,7 +190,8 @@ class GameEngine(private val random: Random = Random.Default) {
     }
 
     private companion object {
-        const val STEP = 1f / 240f
+        const val STEPS_PER_SECOND = 240
+        const val STEP = 1f / STEPS_PER_SECOND
     }
 }
 

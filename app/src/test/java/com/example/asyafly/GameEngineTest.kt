@@ -25,6 +25,41 @@ class GameEngineTest {
     }
 
     @Test
+    fun `every passed hoop is either scored or reported missed once`() {
+        repeat(10) { seed ->
+            val random = Random(seed)
+            val engine = GameEngine(Random(seed))
+            engine.run(60) { if (random.nextInt(36) == 0) flap() }
+            val scored = engine.events.count { it is GameEvent.Scored }
+            val missed = engine.events.count { it is GameEvent.Missed }
+            assertTrue(missed > 0)
+            assertEquals(engine.nextHoop!!.index, scored + missed)
+        }
+    }
+
+    @Test
+    fun `game lasts five minutes with a five second countdown`() {
+        val engine = GameEngine(Random(1))
+        engine.run(294)
+        assertTrue(engine.events.none { it is GameEvent.Countdown })
+        engine.run(5)
+        assertTrue(!engine.finished)
+        engine.run(2)
+        assertTrue(engine.finished)
+        assertEquals(0, engine.secondsLeft)
+        assertEquals(
+            listOf(5, 4, 3, 2, 1),
+            engine.events.filterIsInstance<GameEvent.Countdown>().map { it.secondsLeft }
+        )
+        assertEquals(1, engine.events.count { it is GameEvent.TimeUp })
+
+        val x = engine.x
+        engine.flap()
+        engine.run(1)
+        assertEquals(x, engine.x)
+    }
+
+    @Test
     fun `ball never gets stuck when flapping randomly`() {
         repeat(30) { seed ->
             val random = Random(seed)

@@ -14,6 +14,16 @@ class GameSounds {
     private val rim = tone(0.16f, 0.35f) { 760f }
     private val floor = tone(0.18f, 0.5f) { t -> 260f - 700f * t }
     private val score = tone(0.35f, 0.4f) { t -> if (t < 0.09f) 784f else 1047f }
+    private val miss = tone(0.22f, 0.3f) { t -> if (t < 0.09f) 392f else 294f }
+    private val countdown = List(Tuning.COUNTDOWN_SECONDS) { i -> tone(0.2f, 0.6f) { 600f + 90f * i } }
+    private val timeUp = tone(1.2f, 0.6f) { t ->
+        when {
+            t < 0.18f -> 1047f
+            t < 0.36f -> 784f
+            t < 0.54f -> 659f
+            else -> 523f
+        }
+    }
     private val perfect = tone(0.5f, 0.45f) { t ->
         when {
             t < 0.08f -> 784f
@@ -26,9 +36,13 @@ class GameSounds {
     fun flap() = play(flap)
     fun rim() = play(rim)
     fun floor() = play(floor)
+    /** Süre azaldıkça tizleşen bip. */
+    fun countdown(secondsLeft: Int) = play(countdown[(Tuning.COUNTDOWN_SECONDS - secondsLeft).coerceIn(countdown.indices)])
+    fun timeUp() = play(timeUp)
+    fun miss() = play(miss)
     fun score(clean: Boolean) = play(if (clean) perfect else score)
 
-    fun release() = listOf(flap, rim, floor, score, perfect).forEach { it?.release() }
+    fun release() = (countdown + listOf(flap, rim, floor, score, miss, timeUp, perfect)).forEach { it?.release() }
 
     private fun play(track: AudioTrack?) {
         if (track == null || track.state != AudioTrack.STATE_INITIALIZED) return

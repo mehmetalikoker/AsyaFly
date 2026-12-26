@@ -14,6 +14,10 @@
     <string name="options">Seçenekler</string>
     <string name="records">Rekorlar</string>
     <string name="best_score">En yüksek rekor</string>
+    <string name="time_up">Süre bitti!</string>
+    <string name="new_record">🏆 Yeni rekor!</string>
+    <string name="play_again">Tekrar oyna</string>
+    <string name="main_menu">Ana menü</string>
     <string name="back">Geri</string>
     <string name="perfect">Harika!</string>
     <string name="crop_title">Yüzü daireye yerleştir</string>

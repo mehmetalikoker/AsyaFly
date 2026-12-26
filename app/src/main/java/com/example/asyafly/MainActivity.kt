@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.asyafly.ui.theme.AsyaFlyTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -131,6 +132,9 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onOpen: (Screen) -> Un
     var playing by remember { mutableStateOf(false) }
     var score by remember { mutableIntStateOf(0) }
     var best by remember { mutableIntStateOf(prefs.getInt("best", 0)) }
+    var finished by remember { mutableStateOf(false) }
+    var secondsLeft by remember { mutableIntStateOf(Tuning.GAME_SECONDS) }
+    var bestBefore by remember { mutableIntStateOf(best) }
     var praise by remember { mutableStateOf<GameEvent.Scored?>(null) }
     var weather by remember {
         mutableStateOf(Weather.entries.find { it.name == prefs.getString("weather", null) } ?: Weather.SUNNY)
@@ -152,13 +156,18 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onOpen: (Screen) -> Un
         onDispose { activity?.setStatusBarIcons(dark = false) }
     }
 
-    BackHandler(enabled = playing) {
-        playing = false
+    fun newGame(start: Boolean) {
         engine = GameEngine()
+        playing = start
+        finished = false
         score = 0
+        secondsLeft = engine.secondsLeft
+        bestBefore = best
         praise = null
         effects.reset()
     }
+
+    BackHandler(enabled = playing) { newGame(start = false) }
 
     LaunchedEffect(Unit) {
         var last = withFrameNanos { it }
@@ -170,6 +179,7 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onOpen: (Screen) -> Un
                 effects.update(dt)
                 if (playing) {
                     engine.update(dt)
+                    secondsLeft = engine.secondsLeft
                     while (engine.events.isNotEmpty()) {
                         when (val event = engine.events.removeFirst()) {
                             is GameEvent.Scored -> {
@@ -184,6 +194,12 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onOpen: (Screen) -> Un
                                     prefs.edit().putInt("best", best).apply()
                                 }
                             }
+                            is GameEvent.Countdown -> sounds.countdown(event.secondsLeft)
+                            GameEvent.TimeUp -> {
+                                sounds.timeUp()
+                                finished = true
+                            }
+                            GameEvent.Missed -> sounds.miss()
                             GameEvent.RimHit -> sounds.rim()
                             GameEvent.FloorBounce -> sounds.floor()
                         }
@@ -202,6 +218,7 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onOpen: (Screen) -> Un
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         awaitFirstDown()
+                        if (finished) return@awaitEachGesture
                         playing = true
                         engine.flap()
                         effects.sinceFlap = 0f
@@ -222,6 +239,12 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onOpen: (Screen) -> Un
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (playing) {
+                val ending = secondsLeft <= Tuning.COUNTDOWN_SECONDS
+                Text(
+                    "%d:%02d".format(secondsLeft / 60, secondsLeft % 60),
+                    color = if (ending) weather.accent else weather.text,
+                    fontSize = if (ending) 44.sp else 24.sp, fontWeight = FontWeight.Black
+                )
                 Text("$score", color = weather.text, fontSize = 72.sp, fontWeight = FontWeight.Black)
                 praise?.let {
                     val word = if (it.combo > 0) stringResource(R.string.perfect) + " " else ""
@@ -230,6 +253,16 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onOpen: (Screen) -> Un
             } else {
                 Text(stringResource(R.string.app_name), color = weather.accent, fontSize = 60.sp, fontWeight = FontWeight.Black)
             }
+        }
+
+        if (finished) {
+            ResultCard(
+                score = score,
+                newRecord = score > bestBefore,
+                onReplay = { newGame(start = true) },
+                onMenu = { newGame(start = false) },
+                modifier = Modifier.align(Alignment.Center)
+            )
         }
 
         if (!playing) {
@@ -290,6 +323,33 @@ private fun WeatherButton(option: Weather, selected: Boolean, onClick: () -> Uni
         ) {
             Text(option.icon, fontSize = 28.sp)
             Text(stringResource(option.label), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun ResultCard(
+    score: Int, newRecord: Boolean, onReplay: () -> Unit, onMenu: () -> Unit, modifier: Modifier = Modifier
+) {
+    // Süre biterken yapılan hızlı dokunuşlar düğmelere basmasın.
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1000)
+        ready = true
+    }
+    Surface(modifier, shape = RoundedCornerShape(28.dp), color = Color.White, contentColor = ink) {
+        Column(
+            Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(stringResource(R.string.time_up), fontSize = 32.sp, fontWeight = FontWeight.Black)
+            Text("$score", color = pink, fontSize = 72.sp, fontWeight = FontWeight.Black)
+            if (newRecord) {
+                Text(stringResource(R.string.new_record), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            MenuButton(R.string.play_again) { if (ready) onReplay() }
+            MenuButton(R.string.main_menu) { if (ready) onMenu() }
         }
     }
 }
