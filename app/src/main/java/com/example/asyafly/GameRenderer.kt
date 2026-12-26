@@ -68,7 +68,7 @@ class Effects {
     }
 
     private companion object {
-        const val SCORE_FACE_SECONDS = 1f
+        const val SCORE_FACE_SECONDS = 0.4f
     }
 }
 
