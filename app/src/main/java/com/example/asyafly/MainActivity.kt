@@ -1,0 +1,231 @@
+package com.example.asyafly
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.asyafly.ui.theme.AsyaFlyTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AsyaFlyTheme {
+                AsyaFlyApp()
+            }
+        }
+    }
+}
+
+@Composable
+private fun AsyaFlyApp() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var face by remember { mutableStateOf(FaceStore.load(context)) }
+    var picked by remember { mutableStateOf<Bitmap?>(null) }
+    val photoError = stringResource(R.string.photo_error)
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            picked = withContext(Dispatchers.IO) { runCatching { FaceStore.decode(context, uri) }.getOrNull() }
+            if (picked == null) Toast.makeText(context, photoError, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val source = picked
+    if (source != null) {
+        CropScreen(
+            source = source,
+            onCancel = { picked = null },
+            onDone = { cropped ->
+                face = cropped
+                picked = null
+                scope.launch(Dispatchers.IO) { FaceStore.save(context, cropped) }
+            }
+        )
+    } else {
+        GameScreen(face) {
+            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+    }
+}
+
+@Composable
+private fun GameScreen(face: Bitmap?, onPickPhoto: () -> Unit) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val prefs = remember { context.getSharedPreferences("game", Context.MODE_PRIVATE) }
+    val faceImage = remember(face) { face?.asImageBitmap() }
+    val sounds = remember { GameSounds() }
+    val effects = remember { Effects() }
+    var engine by remember { mutableStateOf(GameEngine()) }
+    var playing by remember { mutableStateOf(false) }
+    var score by remember { mutableIntStateOf(0) }
+    var best by remember { mutableIntStateOf(prefs.getInt("best", 0)) }
+    var praise by remember { mutableStateOf<GameEvent.Scored?>(null) }
+    var frame by remember { mutableLongStateOf(0L) }
+
+    DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose {
+            view.keepScreenOn = false
+            sounds.release()
+        }
+    }
+
+    BackHandler(enabled = playing) {
+        playing = false
+        engine = GameEngine()
+        score = 0
+        praise = null
+    }
+
+    LaunchedEffect(Unit) {
+        var last = withFrameNanos { it }
+        var praiseUntil = 0f
+        while (true) {
+            withFrameNanos { now ->
+                val dt = ((now - last) / 1e9f).coerceIn(0f, 0.05f)
+                last = now
+                effects.update(dt)
+                if (playing) {
+                    engine.update(dt)
+                    while (engine.events.isNotEmpty()) {
+                        when (val event = engine.events.removeFirst()) {
+                            is GameEvent.Scored -> {
+                                sounds.score(event.combo > 0)
+                                effects.burst(event.x, event.y, 10 + 6 * event.combo.coerceAtMost(5))
+                                score = engine.score
+                                praise = event
+                                praiseUntil = effects.time + 0.9f
+                                if (score > best) {
+                                    best = score
+                                    prefs.edit().putInt("best", best).apply()
+                                }
+                            }
+                            GameEvent.RimHit -> sounds.rim()
+                            GameEvent.FloorBounce -> sounds.floor()
+                        }
+                    }
+                }
+                if (praise != null && effects.time > praiseUntil) praise = null
+                frame = now
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        playing = true
+                        engine.flap()
+                        effects.sinceFlap = 0f
+                        sounds.flap()
+                    }
+                }
+        ) {
+            frame // her karede yeniden çiz
+            drawGame(engine, effects, faceImage, playing)
+        }
+
+        Column(
+            Modifier
+                .align(Alignment.TopCenter)
+                .safeDrawingPadding()
+                .padding(top = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (playing) {
+                Text("$score", color = ink, fontSize = 72.sp, fontWeight = FontWeight.Black)
+                praise?.let {
+                    val word = if (it.combo > 0) stringResource(R.string.perfect) + " " else ""
+                    Text("$word+${it.points}", color = pink, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                }
+            } else {
+                Text(stringResource(R.string.app_name), color = pink, fontSize = 60.sp, fontWeight = FontWeight.Black)
+                if (best > 0) {
+                    Text(
+                        stringResource(R.string.best, best),
+                        color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        if (!playing) {
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .safeDrawingPadding()
+                    .padding(bottom = 130.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    stringResource(R.string.tap_to_start),
+                    color = ink, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 20.dp)
+                )
+                Button(
+                    onClick = onPickPhoto,
+                    colors = ButtonDefaults.buttonColors(containerColor = pink, contentColor = Color.White)
+                ) {
+                    Text(
+                        stringResource(if (face == null) R.string.pick_photo else R.string.change_photo),
+                        fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(6.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val ink = Color(0xFF22303C)
+private val pink = Color(0xFFD92B69)

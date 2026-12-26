@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Asya Fly</string>
+    <string name="tap_to_start">Başlamak için dokun</string>
+    <string name="pick_photo">Fotoğraf seç</string>
+    <string name="change_photo">Fotoğrafı değiştir</string>
+    <string name="best">En iyi: %1$d</string>
+    <string name="perfect">Harika!</string>
+    <string name="crop_title">Yüzü daireye yerleştir</string>
+    <string name="crop_hint">Tek parmakla kaydır, iki parmakla büyüt veya döndür</string>
+    <string name="cancel">Vazgeç</string>
+    <string name="save">Kaydet</string>
+    <string name="photo_error">Fotoğraf açılamadı, başka bir tane dene</string>
+</resources>
