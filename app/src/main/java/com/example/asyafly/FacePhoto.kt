@@ -49,8 +49,8 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 
-/** Oyundaki iki fotoğraf: normal yüz ve basket olunca kısa süre görünen yüz. */
-enum class FaceSlot(val fileName: String) { NORMAL("face.png"), SCORE("face_score.png") }
+/** Seçilebilen fotoğraflar: normal yüz, basket olunca kısa süre görünen yüz ve Rekorlar ekranındaki yüz. */
+enum class FaceSlot(val fileName: String) { NORMAL("face.png"), SCORE("face_score.png"), RECORD("face_record.png") }
 
 /** Kırpılmış yüz fotoğraflarını yalnızca bu cihazda, bulut yedeğinin dışında saklar. */
 object FaceStore {

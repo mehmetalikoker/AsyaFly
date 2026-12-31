@@ -79,6 +79,7 @@ private fun AsyaFlyApp() {
     val scope = rememberCoroutineScope()
     var face by remember { mutableStateOf(FaceStore.load(context, FaceSlot.NORMAL)) }
     var scoreFace by remember { mutableStateOf(FaceStore.load(context, FaceSlot.SCORE)) }
+    var recordFace by remember { mutableStateOf(FaceStore.load(context, FaceSlot.RECORD)) }
     var screen by rememberSaveable { mutableStateOf(Screen.GAME) }
     var slot by rememberSaveable { mutableStateOf(FaceSlot.NORMAL) }
     var picked by remember { mutableStateOf<Bitmap?>(null) }
@@ -98,7 +99,11 @@ private fun AsyaFlyApp() {
             onCancel = { picked = null },
             onDone = { cropped ->
                 val target = slot
-                if (target == FaceSlot.NORMAL) face = cropped else scoreFace = cropped
+                when (target) {
+                    FaceSlot.NORMAL -> face = cropped
+                    FaceSlot.SCORE -> scoreFace = cropped
+                    FaceSlot.RECORD -> recordFace = cropped
+                }
                 picked = null
                 scope.launch(Dispatchers.IO) { FaceStore.save(context, target, cropped) }
             }
@@ -107,14 +112,15 @@ private fun AsyaFlyApp() {
         when (screen) {
             Screen.GAME -> GameScreen(face, scoreFace) { screen = it }
             Screen.OPTIONS -> OptionsScreen(
-                face, scoreFace,
+                face, scoreFace, recordFace,
                 onPickPhoto = { chosen ->
                     slot = chosen
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
                 onBack = { screen = Screen.GAME }
             )
-            Screen.RECORDS -> RecordsScreen(gamePrefs(context).getInt("best", 0), face) { screen = Screen.GAME }
+            Screen.FAMILY -> FamilyScreen { screen = Screen.GAME }
+            Screen.RECORDS -> RecordsScreen(gamePrefs(context).getInt("best", 0), recordFace ?: face) { screen = Screen.GAME }
         }
     }
 }
@@ -293,12 +299,13 @@ private fun GameScreen(face: Bitmap?, scoreFace: Bitmap?, onOpen: (Screen) -> Un
                     MenuButton(R.string.options) { onOpen(Screen.OPTIONS) }
                     MenuButton(R.string.records) { onOpen(Screen.RECORDS) }
                 }
+                MenuButton(R.string.family, Modifier.padding(top = 10.dp).width(332.dp)) { onOpen(Screen.FAMILY) }
             }
         }
     }
 }
 
-private fun ComponentActivity.setStatusBarIcons(dark: Boolean) {
+internal fun ComponentActivity.setStatusBarIcons(dark: Boolean) {
     val clear = android.graphics.Color.TRANSPARENT
     enableEdgeToEdge(
         statusBarStyle = if (dark) SystemBarStyle.light(clear, clear) else SystemBarStyle.dark(clear)
@@ -355,11 +362,11 @@ private fun ResultCard(
 }
 
 @Composable
-private fun MenuButton(label: Int, onClick: () -> Unit) {
+private fun MenuButton(label: Int, modifier: Modifier = Modifier.width(160.dp), onClick: () -> Unit) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = pink, contentColor = Color.White),
-        modifier = Modifier.width(160.dp)
+        modifier = modifier
     ) {
         Text(
             stringResource(label), fontSize = 18.sp, fontWeight = FontWeight.Bold,
