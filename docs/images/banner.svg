@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 420" role="img" aria-label="Asya Fly">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FD3F7"/><stop offset="1" stop-color="#E6F8FF"/></linearGradient>
+    <clipPath id="r"><rect width="1280" height="420" rx="28"/></clipPath>
+    <g id="cloud" fill="#fff" opacity=".75"><path d="M-66 15a15 15 0 0 1 9-14 30 30 0 0 1 22-30A42 42 0 0 1 40-26 28 28 0 0 1 70 2v13a15 15 0 0 1-15 15H-51a15 15 0 0 1-15-15z"/></g>
+    <path id="wing" d="M0 10C8-22 38-30 54-20 56-10 50-6 46-4 48 4 40 8 34 8 32 16 14 20 0 10z" fill="#fff" stroke="#8FB6CC" stroke-width="2.5"/>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="1280" height="420" fill="url(#sky)"/>
+    <use xlink:href="#cloud" x="150" y="90"/><use xlink:href="#cloud" x="640" y="60"/><use xlink:href="#cloud" x="1130" y="110"/>
+    <rect y="350" width="1280" height="70" fill="#6CCB5F"/>
+    <path d="M0 361h1280" stroke="#7ED971" stroke-width="22" stroke-dasharray="60 60"/>
+    <rect y="372" width="1280" height="6" fill="#4FA848"/>
+    <path d="M330 150Q600 20 940 160" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 18"/>
+    <g transform="translate(230 185) rotate(-8) scale(1.7)">
+      <use xlink:href="#wing" transform="translate(32 -6) rotate(-25)"/>
+      <use xlink:href="#wing" transform="scale(-1 1) translate(32 -6) rotate(-25)"/>
+      <circle r="40" fill="#FFD28A"/><circle r="38.5" fill="none" stroke="#fff" stroke-width="4"/>
+      <circle cx="-13" cy="-6" r="5" fill="#4A3426"/><circle cx="13" cy="-6" r="5" fill="#4A3426"/>
+      <circle cx="-23" cy="7" r="6" fill="#FF9C9C"/><circle cx="23" cy="7" r="6" fill="#FF9C9C"/>
+      <path d="M-13 11A14 14 0 0 0 13 11" fill="none" stroke="#4A3426" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(1020 200) scale(1.25)" fill="none" stroke-linecap="round">
+      <path d="M-78 0A78 20 0 0 1 78 0" stroke="#FF5A36" stroke-width="12"/>
+      <path d="M-78 0-30 92M-52 15 0 98M-26 19 30 92M0 20 45 84M26 19 45 84M78 0 30 92M52 15 0 98M26 19-30 92M0 20-45 84M-26 19-45 84" stroke="#fff" stroke-width="3"/>
+      <path d="M-78 0A78 20 0 0 0 78 0" stroke="#FF5A36" stroke-width="12"/>
+    </g>
+    <text x="640" y="225" text-anchor="middle" font-family="Roboto,'Segoe UI',Arial,sans-serif" font-weight="900" font-size="120" fill="#D92B69">Asya Fly</text>
+    <text x="640" y="302" text-anchor="middle" font-family="Roboto,'Segoe UI',Arial,sans-serif" font-weight="700" font-size="30" fill="#22303C">Dokun, kanat çırp, basket at!</text>
+  </g>
+</svg>
